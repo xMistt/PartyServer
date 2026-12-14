@@ -166,14 +166,6 @@ async def enabled_features(request: sanic.request.Request) -> sanic.response.HTT
     )
 
 
-@app.route("/fortnite/api/game/v2/world/info")
-async def world_info(request: sanic.request.Request) -> sanic.response.HTTPResponse:
-    return sanic.response.json(
-        {},
-        status=200
-    )
-
-
 @app.route("fortnite/api/cloudstorage/user/<account_id>")
 async def cloudstorage(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
     return sanic.response.json(
@@ -200,6 +192,21 @@ async def cloudstorage_system(request: sanic.request.Request) -> sanic.response.
     )
 
 
+@app.route("/fortnite/api/game/v2/world/info")
+async def world_info(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        {},
+        status=200
+    )
+
+
+@app.route("/fortnite/api/matchmaking/session/findPlayer/<account_id>")
+async def find_player(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
 @app.route("fortnite/api/game/v2/profile/<account_id>/client/<command>", methods=["POST", ])
 async def commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
     print(request.args)
@@ -214,13 +221,7 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "responseVersion": 1
     }
 
-    if command == "RefreshExpeditions":
-        return sanic.response.json(
-            response,
-            status=200
-        )
-
-    elif command == "QueryProfile":
+    if command == "QueryProfile":
         response["profileChanges"] = [
             {
                 "changeType": "fullProfileUpdate",
@@ -257,16 +258,18 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
             response,
             status=200
         )
-
     elif command == "ClientQuestLogin":
         return sanic.response.json(
             response,
             status=200
         )
-
+    elif command == "RefreshExpeditions":
+        return sanic.response.json(
+            response,
+            status=200
+        )
     else:
         raise ValueError(f"Command you haven't setup: {request.url}.")
-        sys.exit()
 
 
 if __name__ == "__main__":
