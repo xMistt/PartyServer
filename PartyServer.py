@@ -262,6 +262,11 @@ async def stats(request: sanic.request.Request, account_id: str, window_id: str)
     )
 
 
+@app.route("/fortnite/api/cloudstorage/user/<account_id>/<file_name>", methods=["PUT", ])
+async def cloudstorage_save(request: sanic.request.Request, account_id: str, file_name: str) -> sanic.response.HTTPResponse:
+    return sanic.response.empty(status=204)
+
+
 @app.route("fortnite/api/game/v2/profile/<account_id>/client/<command>", methods=["POST", ])
 async def commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
     print(request.args)
