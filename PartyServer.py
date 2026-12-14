@@ -39,6 +39,13 @@ def to_fortnite_iso(time: datetime.datetime) -> str:
 app = sanic.Sanic(name="PartyServer")
 
 
+@app.exception(sanic.exceptions.NotFound)
+async def not_found(request: sanic.request.Request, exception: Exception) -> sanic.response.HTTPResponse:
+    message = f"[404] {request.method}: {request.url}"
+    print(message)
+    return sanic.response.text(message, status=404)
+
+
 @app.route("/account/api/oauth/token", methods=["POST", ])
 async def token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
     return sanic.response.json(
@@ -117,7 +124,7 @@ async def external_auths(request: sanic.request.Request, account_id: str) -> san
 @app.route("/fortnite/api/game/v2/tryPlayOnPlatform/account/<account_id>", methods=["POST", ])
 async def platform_check(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
     return sanic.response.text(
-        True,
+        "true",
         status=200
     )
 
@@ -203,4 +210,5 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         sys.exit()
 
 
-app.run(host="0.0.0.0", port="80")
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8080, single_process=True)
