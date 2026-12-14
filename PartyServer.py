@@ -306,17 +306,12 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "responseVersion": 1
     }
 
-    if command == "QueryProfile":
-        return sanic.response.json(
-            response,
-            status=200
-        )
-    elif command == "ClientQuestLogin":
-        return sanic.response.json(
-            response,
-            status=200
-        )
-    elif command == "RefreshExpeditions":
+    if command in {
+        "QueryProfile",
+        "ClientQuestLogin",
+        "RefreshExpeditions",
+        "IncrementNamedCounterStat"
+    }:
         return sanic.response.json(
             response,
             status=200
