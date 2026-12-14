@@ -60,6 +60,16 @@ config = load_config()
 app = sanic.Sanic(name="PartyServer")
 
 
+@app.listener("before_server_start")
+async def create_session(app: sanic.Sanic) -> None:
+    app.ctx.session = aiohttp.ClientSession()
+
+
+@app.listener("after_server_stop")
+async def close_session(app: sanic.Sanic) -> None:
+    await app.ctx.session.close()
+
+
 @app.exception(sanic.exceptions.NotFound)
 async def not_found(request: sanic.request.Request, exception: Exception) -> sanic.response.HTTPResponse:
     print(f"[404] {request.method}: {request.url}")
@@ -224,12 +234,11 @@ async def find_player(request: sanic.request.Request, account_id: str) -> sanic.
 
 @app.route("/fortnite/api/stats/accountId/<account_id>/bulk/window/<window_id>")
 async def stats(request: sanic.request.Request, account_id: str, window_id: str) -> sanic.response.HTTPResponse:
-    async with aiohttp.ClientSession() as session:
-        async with session.request(
-            method="GET",
-            url="https://olitracker.com/api/stats/6c2ce028998a4b35a5ebf0ba655d1236"
-        ) as response:
-            data = await response.json()
+    async with app.ctx.session.request(
+        method="GET",
+        url="https://olitracker.com/api/stats/6c2ce028998a4b35a5ebf0ba655d1236"
+    ) as response:
+        data = await response.json()
 
     solo = data["stats"]["lifetime"]["all"]["both"]["solo"]
     duos = data["stats"]["lifetime"]["all"]["both"]["duos"]
@@ -278,6 +287,24 @@ async def stats(request: sanic.request.Request, account_id: str, window_id: str)
 @app.route("/fortnite/api/cloudstorage/user/<account_id>/<file_name>", methods=["PUT", ])
 async def cloudstorage_save(request: sanic.request.Request, account_id: str, file_name: str) -> sanic.response.HTTPResponse:
     return sanic.response.empty(status=204)
+
+
+@app.route("/fortnite/api/game/v2/matchmakingservice/ticket/player/<account_id>", name="ticket")
+@app.route("/fortnite/api/matchmaking/session/<session_id>", name="session")
+@app.route("/fortnite/api/matchmaking/session/<session_id>/join", methods=["POST", ], name="session_join")
+@app.route("/fortnite/api/game/v2/matchmaking/account/<account_id>/session/<session_id>", name="session_key")
+async def gameserver_forward(request: sanic.request.Request, **kwargs: str) -> sanic.response.HTTPResponse:
+    async with app.ctx.session.request(
+        method=request.method,
+        url=f"http://{config['game_server']}{request.path}",
+        params=request.query_string,
+        data=request.body
+    ) as response:
+        return sanic.response.raw(
+            await response.read(),
+            status=response.status,
+            content_type=response.content_type
+        )
 
 
 @app.route("fortnite/api/game/v2/profile/<account_id>/client/<command>", methods=["POST", ])
