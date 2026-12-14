@@ -166,6 +166,14 @@ async def enabled_features(request: sanic.request.Request) -> sanic.response.HTT
     )
 
 
+@app.route("/fortnite/api/game/v2/world/info")
+async def world_info(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        {},
+        status=200
+    )
+
+
 @app.route("fortnite/api/cloudstorage/user/<account_id>")
 async def cloudstorage(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
     return sanic.response.json(
