@@ -76,7 +76,8 @@ async def not_found(request: sanic.request.Request, exception: Exception) -> san
     return sanic.response.empty(status=404)
 
 
-@app.route("/account/api/oauth/token", methods=["POST", ])
+@app.route("/account/api/oauth/token", methods=["POST", ], name="token")
+@app.route("/account/api/oauth/verify", name="verify")
 async def token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         {
