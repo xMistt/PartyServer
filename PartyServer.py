@@ -134,7 +134,9 @@ async def server_status(request: sanic.request.Request) -> sanic.response.HTTPRe
     return sanic.response.json(
         [
             {
-                "serviceInstanceId": "fortnite",
+                "serviceInstanceId": request.args.get(
+                    "serviceId", "fortnite"
+                ).lower(),
                 "status": "UP",
                 "message": "Up",
                 "maintenanceUri": None,
@@ -156,6 +158,21 @@ async def server_status(request: sanic.request.Request) -> sanic.response.HTTPRe
         status=200
     )
 
+@app.route("/fortnite/api/game/v2/enabled_features")
+async def enabled_features(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
+
+@app.route("fortnite/api/cloudstorage/user/<account_id>")
+async def cloudstorage(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
 
 @app.route("/fortnite/api/versioncheck")
 async def version_check(request: sanic.request.Request) -> sanic.response.HTTPResponse:
@@ -169,22 +186,6 @@ async def version_check(request: sanic.request.Request) -> sanic.response.HTTPRe
 
 @app.route("/fortnite/api/cloudstorage/system")
 async def cloudstorage_system(request: sanic.request.Request) -> sanic.response.HTTPResponse:
-    return sanic.response.json(
-        [],
-        status=200
-    )
-
-
-@app.route("/fortnite/api/game/v2/enabled_features")
-async def enabled_features(request: sanic.request.Request) -> sanic.response.HTTPResponse:
-    return sanic.response.json(
-        [],
-        status=200
-    )
-
-
-@app.route("fortnite/api/cloudstorage/user/<account_id>")
-async def cloudstorage(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -250,4 +251,4 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8080, single_process=True)
+    app.run(host="0.0.0.0", port=8080, single_process=True, access_log=True)
