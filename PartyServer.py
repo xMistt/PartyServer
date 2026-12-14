@@ -41,9 +41,8 @@ app = sanic.Sanic(name="PartyServer")
 
 @app.exception(sanic.exceptions.NotFound)
 async def not_found(request: sanic.request.Request, exception: Exception) -> sanic.response.HTTPResponse:
-    message = f"[404] {request.method}: {request.url}"
-    print(message)
-    return sanic.response.text(message, status=404)
+    print(f"[404] {request.method}: {request.url}")
+    return sanic.response.empty(status=404)
 
 
 @app.route("/account/api/oauth/token", methods=["POST", ])
