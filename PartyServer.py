@@ -73,18 +73,12 @@ async def token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
 
 @app.route("/waitingroom/api/waitingroom")
 async def waiting_room(request: sanic.request.Request) -> sanic.response.HTTPResponse:
-    return sanic.response.text(
-        "",
-        status=204
-    )
+    return sanic.response.empty(status=204)
 
 
 @app.route("account/api/oauth/sessions/kill", methods=["DELETE", ])
 async def kill_token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
-    return sanic.response.text(
-        "",
-        status=204
-    )
+    return sanic.response.empty(status=204)
 
 
 @app.route("/account/api/public/account/<account_id>")
