@@ -215,14 +215,7 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "profileRevision": 1,
         "profileId": request.args['profileId'][0],
         "profileChangesBaseRevision": 1,
-        "profileChanges": [],
-        "profileCommandRevision": 1,
-        "serverTime": to_fortnite_iso(datetime.datetime.now()),
-        "responseVersion": 1
-    }
-
-    if command == "QueryProfile":
-        response["profileChanges"] = [
+        "profileChanges": [
             {
                 "changeType": "fullProfileUpdate",
                 "profile": {
@@ -232,7 +225,7 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
                     "rvn": 1,
                     "wipeNumber": 1,
                     "accountId": account_id,
-                    "profileId": response["profileId"],
+                    "profileId": request.args['profileId'][0],
                     "version": "no_version",
                     "items": {},
                     "stats": {
@@ -252,8 +245,13 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
                     "commandRevision": 0
                 }
             }
-        ]
+        ],
+        "profileCommandRevision": 1,
+        "serverTime": to_fortnite_iso(datetime.datetime.now()),
+        "responseVersion": 1
+    }
 
+    if command == "QueryProfile":
         return sanic.response.json(
             response,
             status=200
