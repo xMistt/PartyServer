@@ -290,6 +290,43 @@ async def cloudstorage_save(request: sanic.request.Request, account_id: str, fil
     return sanic.response.empty(status=204)
 
 
+@app.route("/friends/api/public/friends/<account_id>", methods=["PUT", ])
+async def get_friends(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
+
+@app.route("/friends/api/public/blocklist/<account_id>")
+async def get_block_list(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
+
+@app.route("/friends/api/public/list/fortnite/<account_id>/recentPlayers")
+async def get_recent_players(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
+
+@app.route("/account/api/epicdomains/ssodomains")
+async def sso_domains(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [
+            "unrealengine.com",
+            "unrealtournament.com",
+            "fortnite.com",
+            "epicgames.com"
+        ],
+        status=200
+    )
+
+
 @app.route("/fortnite/api/game/v2/matchmakingservice/ticket/player/<account_id>", name="ticket")
 @app.route("/fortnite/api/matchmaking/session/<session_id>", name="session")
 @app.route("/fortnite/api/matchmaking/session/<session_id>/join", methods=["POST", ], name="session_join")
@@ -356,7 +393,8 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "QueryProfile",
         "ClientQuestLogin",
         "RefreshExpeditions",
-        "IncrementNamedCounterStat"
+        "IncrementNamedCounterStat",
+        "GetMcpTimeForLogin"
     }:
         return sanic.response.json(
             response,
