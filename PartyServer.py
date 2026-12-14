@@ -30,6 +30,7 @@ import datetime
 import sys
 import uuid
 
+import aiohttp
 import sanic
 
 
@@ -210,48 +211,52 @@ async def find_player(request: sanic.request.Request, account_id: str) -> sanic.
 
 @app.route("/fortnite/api/stats/accountId/<account_id>/bulk/window/<window_id>")
 async def stats(request: sanic.request.Request, account_id: str, window_id: str) -> sanic.response.HTTPResponse:
-    playlists = {
-        2: {
-            "placetop1": 42,
-            "placetop10": 158,
-            "placetop25": 310,
-            "kills": 1420,
-            "matchesplayed": 650,
-            "minutesplayed": 6420,
-            "score": 128450
-        },
-        10: {
-            "placetop1": 67,
-            "placetop5": 189,
-            "placetop12": 342,
-            "kills": 1105,
-            "matchesplayed": 540,
-            "minutesplayed": 5870,
-            "score": 112380
-        },
-        9: {
-            "placetop1": 93,
-            "placetop3": 201,
-            "placetop6": 376,
-            "kills": 1830,
-            "matchesplayed": 810,
-            "minutesplayed": 9150,
-            "score": 186720
-        }
+    async with aiohttp.ClientSession() as session:
+        async with session.request(
+            method="GET",
+            url="https://olitracker.com/api/stats/6c2ce028998a4b35a5ebf0ba655d1236"
+        ) as response:
+            data = await response.json()
+
+    solo = data["stats"]["lifetime"]["all"]["both"]["solo"]
+    duos = data["stats"]["lifetime"]["all"]["both"]["duos"]
+    trios = data["stats"]["lifetime"]["all"]["both"]["trios"]
+    squads = data["stats"]["lifetime"]["all"]["both"]["squads"]
+
+    squads = {
+        key: max(value, trios[key]) if key == "last_modified" else value + trios[key]
+        for key, value in squads.items()
     }
 
-    last_modified = int(datetime.datetime.now().timestamp())
+    playlists = {
+        2: (solo, "placetop10", "placetop25"),
+        10: (duos, "placetop5", "placetop12"),
+        9: (squads, "placetop3", "placetop6")
+    }
+
+    stats = {
+        f"br_{name}_pc_m0_p{playlist}": value
+        for playlist, (mode, top_3_5_10, top_6_12_25) in playlists.items()
+        for name, value in {
+            "placetop1": mode["wins"],
+            top_3_5_10: mode["top_3_5_10"],
+            top_6_12_25: mode["top_6_12_25"],
+            "kills": mode["kills"],
+            "matchesplayed": mode["matches_played"],
+            "minutesplayed": mode["time_played"],
+            "score": mode["score"],
+            "lastmodified": mode["last_modified"]
+        }.items()
+    }
 
     return sanic.response.json(
         [
             {
-                "name": f"br_{stat}_pc_m0_p{playlist}",
+                "name": name,
                 "value": value,
                 "window": window_id,
                 "ownerType": 1
-            }
-            for playlist, values in playlists.items()
-            for stat, value in {**values, "lastmodified": last_modified}.items()
+            } for name, value in stats.items()
         ],
         status=200
     )
