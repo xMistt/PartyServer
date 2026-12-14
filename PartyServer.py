@@ -156,6 +156,24 @@ async def server_status(request: sanic.request.Request) -> sanic.response.HTTPRe
     )
 
 
+@app.route("/fortnite/api/versioncheck")
+async def version_check(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        {
+            "type": "NO_UPDATE"
+        },
+        status=200
+    )
+
+
+@app.route("/fortnite/api/cloudstorage/system")
+async def cloudstorage_system(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [],
+        status=200
+    )
+
+
 @app.route("/fortnite/api/game/v2/enabled_features")
 async def enabled_features(request: sanic.request.Request) -> sanic.response.HTTPResponse:
     return sanic.response.json(
