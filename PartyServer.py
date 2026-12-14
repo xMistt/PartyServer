@@ -207,6 +207,56 @@ async def find_player(request: sanic.request.Request, account_id: str) -> sanic.
         status=200
     )
 
+
+@app.route("/fortnite/api/stats/accountId/<account_id>/bulk/window/<window_id>")
+async def stats(request: sanic.request.Request, account_id: str, window_id: str) -> sanic.response.HTTPResponse:
+    playlists = {
+        2: {
+            "placetop1": 42,
+            "placetop10": 158,
+            "placetop25": 310,
+            "kills": 1420,
+            "matchesplayed": 650,
+            "minutesplayed": 6420,
+            "score": 128450
+        },
+        10: {
+            "placetop1": 67,
+            "placetop5": 189,
+            "placetop12": 342,
+            "kills": 1105,
+            "matchesplayed": 540,
+            "minutesplayed": 5870,
+            "score": 112380
+        },
+        9: {
+            "placetop1": 93,
+            "placetop3": 201,
+            "placetop6": 376,
+            "kills": 1830,
+            "matchesplayed": 810,
+            "minutesplayed": 9150,
+            "score": 186720
+        }
+    }
+
+    last_modified = int(datetime.datetime.now().timestamp())
+
+    return sanic.response.json(
+        [
+            {
+                "name": f"br_{stat}_pc_m0_p{playlist}",
+                "value": value,
+                "window": window_id,
+                "ownerType": 1
+            }
+            for playlist, values in playlists.items()
+            for stat, value in {**values, "lastmodified": last_modified}.items()
+        ],
+        status=200
+    )
+
+
 @app.route("fortnite/api/game/v2/profile/<account_id>/client/<command>", methods=["POST", ])
 async def commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
     print(request.args)
