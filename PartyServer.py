@@ -27,6 +27,8 @@ License: Apache 2.0
 """
 
 import datetime
+import json
+import os
 import sys
 import uuid
 
@@ -38,6 +40,23 @@ def to_fortnite_iso(time: datetime.datetime) -> str:
     return f'{str(time)[slice(23)]}Z'.replace(' ', 'T')
 
 
+def load_config() -> dict:
+    if not os.path.isfile("config.json"):
+        with open("config.json", "w") as file:
+            json.dump(
+                {
+                    "displayName": "PartyServer",
+                    "game_server": "127.0.0.1:7777"
+                },
+                file,
+                indent=4
+            )
+
+    with open("config.json", "r") as file:
+        return json.load(file)
+
+
+config = load_config()
 app = sanic.Sanic(name="PartyServer")
 
 
@@ -62,7 +81,7 @@ async def token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
             "client_id": "CLIENT_ID",
             "internal_client": True,
             "client_service": "fortnite",
-            "displayName": "Oli",
+            "displayName": config["displayName"],
             "app": "fortnite",
             "in_app_id": "ACCOUNT_ID",
             "device_id": "DEVICE_ID"
@@ -86,7 +105,7 @@ async def account_lookup(request: sanic.request.Request, account_id: str) -> san
     return sanic.response.json(
         {
             "id": account_id,
-            "displayName": "Oli",
+            "displayName": config["displayName"],
             "name": 'PARTYSERVER',
             "email": "PARTYSERVER@gmail.com",
             "failedLoginAttempts": 0,
