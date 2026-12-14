@@ -28,6 +28,7 @@ License: Apache 2.0
 
 import datetime
 import sys
+import uuid
 
 import sanic
 
@@ -211,6 +212,27 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         )
 
     elif command == "QueryProfile":
+        response["profileChanges"] = [
+            {
+                "changeType": "fullProfileUpdate",
+                "profile": {
+                    "_id": uuid.uuid4().hex,
+                    "created": to_fortnite_iso(datetime.datetime.now()),
+                    "updated": to_fortnite_iso(datetime.datetime.now()),
+                    "rvn": 1,
+                    "wipeNumber": 1,
+                    "accountId": account_id,
+                    "profileId": response["profileId"],
+                    "version": "no_version",
+                    "items": {},
+                    "stats": {
+                        "attributes": {}
+                    },
+                    "commandRevision": 0
+                }
+            }
+        ]
+
         return sanic.response.json(
             response,
             status=200
