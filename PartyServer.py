@@ -235,7 +235,18 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
                     "version": "no_version",
                     "items": {},
                     "stats": {
-                        "attributes": {}
+                        "attributes": {
+                            "named_counters": {
+                                "SubGameSelectCount_Campaign": {
+                                    "current_count": 0,
+                                    "last_incremented_time": ""
+                                },
+                                "SubGameSelectCount_Athena": {
+                                    "current_count": 0,
+                                    "last_incremented_time": ""
+                                }
+                            }
+                        }
                     },
                     "commandRevision": 0
                 }
