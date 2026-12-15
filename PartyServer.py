@@ -327,6 +327,56 @@ async def sso_domains(request: sanic.request.Request, account_id: str) -> sanic.
     )
 
 
+@app.route("/fortnite/api/calendar/v1/timeline")
+async def calendar(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    try:
+        version = request.headers.get("User-Agent", "").split("-")[1]
+        season = int(version.split(".")[0])
+    except (IndexError, ValueError):
+        season = 1
+
+    return sanic.response.json({
+        "channels": {
+            "standalone-store": {},
+            "client-matchmaking": {},
+            "tk": {},
+            "featured-islands": {},
+            "community-votes": {},
+            "client-events": {
+                "states": [{
+                    "validFrom": "2020-05-21T18:36:38.383Z",
+                    "activeEvents": [
+                        {
+                            "eventType": f"EventFlag.LobbySeason{season}",
+                            "activeUntil": "9999-12-31T23:59:59.999Z",
+                            "activeSince": "2019-12-31T23:59:59.999Z"
+                        }
+                    ],
+                    "state": {
+                        "activeStorefronts": [],
+                        "eventNamedWeights": {},
+                        "activeEvents": [],
+                        "seasonNumber": season,
+                        "seasonTemplateId": f"AthenaSeason:athenaseason{season}",
+                        "matchXpBonusPoints": 0,
+                        "eventPunchCardTemplateId": "",
+                        "seasonBegin": "9999-12-31T23:59:59.999Z",
+                        "seasonEnd": "9999-12-31T23:59:59.999Z",
+                        "seasonDisplayedEnd": "9999-12-31T23:59:59.999Z",
+                        "weeklyStoreEnd": "9999-12-31T23:59:59.999Z",
+                        "stwEventStoreEnd": "9999-12-31T23:59:59.999Z",
+                        "stwWeeklyStoreEnd": "9999-12-31T23:59:59.999Z",
+                        "dailyStoreEnd": "9999-12-31T23:59:59.999Z"
+                    }
+                }],
+                "cacheExpire": "9999-12-31T23:59:59.999Z"
+            }
+        },
+        "cacheIntervalMins": 99999,
+        "currentTime": to_fortnite_iso(datetime.datetime.utcnow())
+    }, status=200)
+
+
 @app.route("/fortnite/api/game/v2/matchmakingservice/ticket/player/<account_id>", name="ticket")
 @app.route("/fortnite/api/matchmaking/session/<session_id>", name="session")
 @app.route("/fortnite/api/matchmaking/session/<session_id>/join", methods=["POST", ], name="session_join")
