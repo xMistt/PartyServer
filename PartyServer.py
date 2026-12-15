@@ -40,6 +40,50 @@ def to_fortnite_iso(time: datetime.datetime) -> str:
     return f'{str(time)[slice(23)]}Z'.replace(' ', 'T')
 
 
+def catalog_entry(template_id: str, price: int, sort_priority: int) -> dict:
+    return {
+        "offerId": template_id,
+        "devName": f"[VIRTUAL]1 x {template_id} for {price} MtxCurrency",
+        "offerType": "StaticPrice",
+        "prices": [
+            {
+                "currencyType": "MtxCurrency",
+                "currencySubType": "",
+                "regularPrice": price,
+                "finalPrice": price,
+                "saleExpiration": "9999-12-31T23:59:59.999Z",
+                "basePrice": price
+            }
+        ],
+        "categories": [],
+        "dailyLimit": -1,
+        "weeklyLimit": -1,
+        "monthlyLimit": -1,
+        "appStoreId": [],
+        "requirements": [
+            {
+                "requirementType": "DenyOnItemOwnership",
+                "requiredId": template_id,
+                "minQuantity": 1
+            }
+        ],
+        "metaInfo": [],
+        "catalogGroup": "",
+        "catalogGroupPriority": 0,
+        "sortPriority": sort_priority,
+        "title": "",
+        "shortDescription": "",
+        "description": "",
+        "displayAssetPath": "",
+        "itemGrants": [
+            {
+                "templateId": template_id,
+                "quantity": 1
+            }
+        ]
+    }
+
+
 def load_config() -> dict:
     if not os.path.isfile("config.json"):
         with open("config.json", "w") as file:
@@ -56,13 +100,112 @@ def load_config() -> dict:
         return json.load(file)
 
 
+def get_locker(account_id: str) -> dict:
+    if account_id not in lockers:
+        lockers[account_id] = {
+            "revision": 1,
+            "favorites": {
+                "favorite_character": "",
+                "favorite_backpack": "",
+                "favorite_pickaxe": "",
+                "favorite_glider": "",
+                "favorite_skydivecontrail": "",
+                "favorite_dance": ["", "", "", "", "", ""],
+                "favorite_loadingscreen": "",
+                "banner_icon": "",
+                "banner_color": ""
+            }
+        }
+
+    return lockers[account_id]
+
+
+def profile_response(account_id: str, profile_id: str) -> dict:
+    revision = 1
+    items = {}
+    attributes = {
+        "named_counters": {
+            "SubGameSelectCount_Campaign": {
+                "current_count": 0,
+                "last_incremented_time": ""
+            },
+            "SubGameSelectCount_Athena": {
+                "current_count": 0,
+                "last_incremented_time": ""
+            }
+        }
+    }
+
+    if profile_id == "athena":
+        locker = get_locker(account_id)
+        revision = locker["revision"]
+        attributes.update(locker["favorites"])
+        items = {
+            template_id: {
+                "templateId": template_id,
+                "attributes": {
+                    "max_level_bonus": 0,
+                    "level": 1,
+                    "item_seen": True,
+                    "xp": 0,
+                    "variants": [],
+                    "favorite": False
+                },
+                "quantity": 1
+            } for template_id in app.ctx.cosmetics
+        }
+
+    return {
+        "profileRevision": revision,
+        "profileId": profile_id,
+        "profileChangesBaseRevision": revision,
+        "profileChanges": [
+            {
+                "changeType": "fullProfileUpdate",
+                "profile": {
+                    "_id": uuid.uuid4().hex,
+                    "created": to_fortnite_iso(datetime.datetime.now()),
+                    "updated": to_fortnite_iso(datetime.datetime.now()),
+                    "rvn": revision,
+                    "wipeNumber": 1,
+                    "accountId": account_id,
+                    "profileId": profile_id,
+                    "version": "no_version",
+                    "items": items,
+                    "stats": {
+                        "attributes": attributes
+                    },
+                    "commandRevision": revision - 1
+                }
+            }
+        ],
+        "profileCommandRevision": revision,
+        "serverTime": to_fortnite_iso(datetime.datetime.now()),
+        "responseVersion": 1
+    }
+
+
 config = load_config()
+lockers = {}
 app = sanic.Sanic(name="PartyServer")
 
 
 @app.listener("before_server_start")
 async def create_session(app: sanic.Sanic) -> None:
     app.ctx.session = aiohttp.ClientSession()
+
+
+@app.listener("before_server_start")
+async def load_cosmetics(app: sanic.Sanic) -> None:
+    async with app.ctx.session.request(
+        method="GET",
+        url="https://fortnite-api.com/v2/cosmetics"
+    ) as response:
+        data = await response.json()
+
+    app.ctx.cosmetics = [
+        f"{cosmetic['type']['backendValue']}:{cosmetic['id']}" for cosmetic in data["data"]["br"]
+    ]
 
 
 @app.listener("after_server_stop")
@@ -345,49 +488,86 @@ async def gameserver_forward(request: sanic.request.Request, **kwargs: str) -> s
         )
 
 
+@app.route("/fortnite/api/storefront/v2/catalog")
+async def catalog(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+    featured = {
+        "AthenaCharacter:CID_029_Athena_Commando_F_Halloween": 1500,
+        "AthenaCharacter:CID_030_Athena_Commando_M_Halloween": 1500
+    }
+    daily = {
+        "AthenaCharacter:CID_025_Athena_Commando_M": 1200,
+        "AthenaCharacter:CID_022_Athena_Commando_F": 1200,
+        "AthenaGlider:Glider_FlowerPOwer": 500,
+        "AthenaCharacter:CID_011_Athena_Commando_M": 800
+    }
+
+    return sanic.response.json(
+        {
+            "refreshIntervalHrs": 24,
+            "dailyPurchaseHrs": 24,
+            "expiration": "9999-12-31T23:59:59.999Z",
+            "storefronts": [
+                {
+                    "name": "BRWeeklyStorefront",
+                    "catalogEntries": [
+                        catalog_entry(template_id, price, len(featured) - index)
+                        for index, (template_id, price) in enumerate(featured.items())
+                    ]
+                },
+                {
+                    "name": "BRDailyStorefront",
+                    "catalogEntries": [
+                        catalog_entry(template_id, price, len(daily) - index)
+                        for index, (template_id, price) in enumerate(daily.items())
+                    ]
+                }
+            ]
+        },
+        status=200
+    )
+
+
+@app.route("fortnite/api/game/v2/profile/<account_id>/dedicated_server/<command>", methods=["POST", ])
+async def server_commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        profile_response(account_id, request.args.get("profileId", "athena")),
+        status=200
+    )
+
+
 @app.route("fortnite/api/game/v2/profile/<account_id>/client/<command>", methods=["POST", ])
 async def commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
     print(request.args)
 
-    response = {
-        "profileRevision": 1,
-        "profileId": request.args['profileId'][0],
-        "profileChangesBaseRevision": 1,
-        "profileChanges": [
+    if command == "EquipBattleRoyaleCustomization":
+        locker = get_locker(account_id)
+        name = f"favorite_{request.json['slotName'].lower()}"
+
+        if name == "favorite_dance":
+            locker["favorites"][name][request.json.get("indexWithinSlot", 0)] = request.json["itemToSlot"]
+        else:
+            locker["favorites"][name] = request.json["itemToSlot"]
+
+        locker["revision"] += 1
+
+        return sanic.response.json(
             {
-                "changeType": "fullProfileUpdate",
-                "profile": {
-                    "_id": uuid.uuid4().hex,
-                    "created": to_fortnite_iso(datetime.datetime.now()),
-                    "updated": to_fortnite_iso(datetime.datetime.now()),
-                    "rvn": 1,
-                    "wipeNumber": 1,
-                    "accountId": account_id,
-                    "profileId": request.args['profileId'][0],
-                    "version": "no_version",
-                    "items": {},
-                    "stats": {
-                        "attributes": {
-                            "named_counters": {
-                                "SubGameSelectCount_Campaign": {
-                                    "current_count": 0,
-                                    "last_incremented_time": ""
-                                },
-                                "SubGameSelectCount_Athena": {
-                                    "current_count": 0,
-                                    "last_incremented_time": ""
-                                }
-                            }
-                        }
-                    },
-                    "commandRevision": 0
-                }
-            }
-        ],
-        "profileCommandRevision": 1,
-        "serverTime": to_fortnite_iso(datetime.datetime.now()),
-        "responseVersion": 1
-    }
+                "profileRevision": locker["revision"],
+                "profileId": "athena",
+                "profileChangesBaseRevision": locker["revision"] - 1,
+                "profileChanges": [
+                    {
+                        "changeType": "statModified",
+                        "name": name,
+                        "value": locker["favorites"][name]
+                    }
+                ],
+                "profileCommandRevision": locker["revision"],
+                "serverTime": to_fortnite_iso(datetime.datetime.now()),
+                "responseVersion": 1
+            },
+            status=200
+        )
 
     if command in {
         "QueryProfile",
@@ -397,7 +577,7 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "GetMcpTimeForLogin"
     }:
         return sanic.response.json(
-            response,
+            profile_response(account_id, request.args['profileId'][0]),
             status=200
         )
     else:
