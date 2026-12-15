@@ -51,7 +51,7 @@ def catalog_entry(template_id: str, price: int, sort_priority: int) -> dict:
                 "currencySubType": "",
                 "regularPrice": price,
                 "finalPrice": price,
-                "saleExpiration": "9999-12-31T23:59:59.999Z",
+                "saleExpiration": "2099-12-31T00:00:00.000Z",
                 "basePrice": price
             }
         ],
@@ -491,7 +491,7 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
                     "activeEvents": [
                         {
                             "eventType": f"EventFlag.LobbySeason{season}",
-                            "activeUntil": "9999-12-31T23:59:59.999Z",
+                            "activeUntil": "2099-12-31T00:00:00.000Z",
                             "activeSince": "2019-12-31T23:59:59.999Z"
                         }
                     ],
@@ -503,16 +503,16 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
                         "seasonTemplateId": f"AthenaSeason:athenaseason{season}",
                         "matchXpBonusPoints": 0,
                         "eventPunchCardTemplateId": "",
-                        "seasonBegin": "9999-12-31T23:59:59.999Z",
-                        "seasonEnd": "9999-12-31T23:59:59.999Z",
-                        "seasonDisplayedEnd": "9999-12-31T23:59:59.999Z",
-                        "weeklyStoreEnd": "9999-12-31T23:59:59.999Z",
-                        "stwEventStoreEnd": "9999-12-31T23:59:59.999Z",
-                        "stwWeeklyStoreEnd": "9999-12-31T23:59:59.999Z",
-                        "dailyStoreEnd": "9999-12-31T23:59:59.999Z"
+                        "seasonBegin": "2099-12-31T00:00:00.000Z",
+                        "seasonEnd": "2099-12-31T00:00:00.000Z",
+                        "seasonDisplayedEnd": "2099-12-31T00:00:00.000Z",
+                        "weeklyStoreEnd": "2099-12-31T00:00:00.000Z",
+                        "stwEventStoreEnd": "2099-12-31T00:00:00.000Z",
+                        "stwWeeklyStoreEnd": "2099-12-31T00:00:00.000Z",
+                        "dailyStoreEnd": "2099-12-31T00:00:00.000Z"
                     }
                 }],
-                "cacheExpire": "9999-12-31T23:59:59.999Z"
+                "cacheExpire": "2099-12-31T00:00:00.000Z"
             }
         },
         "cacheIntervalMins": 99999,
