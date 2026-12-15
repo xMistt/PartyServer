@@ -624,7 +624,8 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "ClientQuestLogin",
         "RefreshExpeditions",
         "IncrementNamedCounterStat",
-        "GetMcpTimeForLogin"
+        "GetMcpTimeForLogin",
+        "SetMtxPlatform"
     }:
         return sanic.response.json(
             profile_response(account_id, request.args['profileId'][0]),
