@@ -555,7 +555,7 @@ async def catalog(request: sanic.request.Request) -> sanic.response.HTTPResponse
         {
             "refreshIntervalHrs": 24,
             "dailyPurchaseHrs": 24,
-            "expiration": "9999-12-31T23:59:59.999Z",
+            "expiration": "2099-12-31T00:00:00.000Z",
             "storefronts": [
                 {
                     "name": "BRWeeklyStorefront",
