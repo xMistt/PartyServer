@@ -768,15 +768,12 @@ async def leaderboard_cohort(
     request: sanic.request.Request,
     account_id: str
 ) -> sanic.response.HTTPResponse:
-    playlist = request.args.get("playlist", "pc_m0_p2")
-    entries = await fetch_leaderboards(playlist)
-
     return sanic.response.json(
         {
             "accountId": account_id,
-            "cohortAccounts": [entry["user_id"] for entry in entries],
+            "cohortAccounts": [],
             "expiresAt": "2099-12-31T00:00:00.000Z",
-            "playlist": playlist
+            "playlist": request.args.get("playlist", "pc_m0_p2")
         },
         status=200
     )
@@ -795,14 +792,11 @@ async def leaderboard(
 ) -> sanic.response.HTTPResponse:
     entries = []
 
-    if stat_name.startswith("br_placetop1_"):
+    if type_id == "global" and stat_name.startswith("br_placetop1_"):
+        page = int(request.args.get("pageNumber", 0))
+        per_page = int(request.args.get("itemsPerPage", 50))
         entries = await fetch_leaderboards(stat_name[len("br_placetop1_"):])
-
-    if isinstance(request.json, list):
-        entries = [
-            entry for entry in entries
-            if entry["user_id"] in request.json
-        ]
+        entries = entries[page * per_page:(page + 1) * per_page]
 
     return sanic.response.json(
         {
