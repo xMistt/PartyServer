@@ -771,7 +771,7 @@ async def leaderboard_cohort(
     return sanic.response.json(
         {
             "accountId": account_id,
-            "cohortAccounts": [],
+            "cohortAccounts": [account_id],
             "expiresAt": "2099-12-31T00:00:00.000Z",
             "playlist": request.args.get("playlist", "pc_m0_p2")
         },
