@@ -120,7 +120,11 @@ def get_locker(account_id: str) -> dict:
     return lockers[account_id]
 
 
-def profile_response(account_id: str, profile_id: str, season: int = 1) -> dict:
+def profile_response(
+    account_id: str,
+    profile_id: str,
+    season: int = 1
+) -> dict:
     revision = 1
     items = {}
     attributes = {
@@ -149,11 +153,16 @@ def profile_response(account_id: str, profile_id: str, season: int = 1) -> dict:
             "book_xp": 0,
             "book_purchased": True,
             "quest_manager": {
-                "dailyLoginInterval": to_fortnite_iso(datetime.datetime.utcnow()),
+                "dailyLoginInterval": to_fortnite_iso(
+                    datetime.datetime.utcnow()
+                ),
                 "dailyQuestRerolls": 1
             }
         })
-        today = datetime.datetime.combine(datetime.datetime.utcnow().date(), datetime.time())
+        today = datetime.datetime.combine(
+            datetime.datetime.utcnow().date(),
+            datetime.time()
+        )
         quests = {
             template_id: {
                 "templateId": template_id,
@@ -164,7 +173,9 @@ def profile_response(account_id: str, profile_id: str, season: int = 1) -> dict:
                     "sent_new_notification": True,
                     "xp_reward_scalar": 1,
                     "quest_state": "Active",
-                    "last_state_change_time": today.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                    "last_state_change_time": today.strftime(
+                        "%Y-%m-%dT%H:%M:%S.000Z"
+                    ),
                     "max_level_bonus": 0,
                     "xp": 0,
                     "favorite": False
@@ -224,7 +235,32 @@ def profile_response(account_id: str, profile_id: str, season: int = 1) -> dict:
 
 config = load_config()
 lockers = {}
+cached_display_names = {}
 app = sanic.Sanic(name="PartyServer")
+
+
+async def fetch_leaderboards(stat_type: str, playlist: str) -> list:
+    async with app.ctx.session.request(
+        method="GET",
+        url=f"https://olitracker.com/api/leaderboards/{stat_type}",
+        params={
+            "size": {
+                "pc_m0_p10": "duos",
+                "pc_m0_p9": "squads"
+            }.get(playlist, "solo")
+        }
+    ) as response:
+        data = await response.json()
+
+    entries = [
+        entry for entry in data.get("entries", [])
+        if entry["user_id"]
+    ]
+    cached_display_names.update({
+        entry["user_id"]: entry["username"]
+        for entry in entries
+    })
+    return entries
 
 
 @app.listener("before_server_start")
@@ -241,7 +277,8 @@ async def load_cosmetics(app: sanic.Sanic) -> None:
         data = await response.json()
 
     app.ctx.cosmetics = [
-        f"{cosmetic['type']['backendValue']}:{cosmetic['id']}" for cosmetic in data["data"]["br"]
+        f"{cosmetic['type']['backendValue']}:{cosmetic['id']}"
+        for cosmetic in data["data"]["br"]
     ]
 
 
@@ -251,7 +288,10 @@ async def close_session(app: sanic.Sanic) -> None:
 
 
 @app.exception(sanic.exceptions.NotFound)
-async def not_found(request: sanic.request.Request, exception: Exception) -> sanic.response.HTTPResponse:
+async def not_found(
+    request: sanic.request.Request,
+    exception: Exception
+) -> sanic.response.HTTPResponse:
     print(f"[404] {request.method}: {request.url}")
     return sanic.response.empty(status=404)
 
@@ -263,11 +303,15 @@ async def token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
         {
             "access_token": "ACCESS_TOKEN",
             "expires_in": 28800,
-            "expires_at": to_fortnite_iso(datetime.datetime.now() + datetime.timedelta(hours=8)),
+            "expires_at": to_fortnite_iso(
+                datetime.datetime.now() + datetime.timedelta(hours=8)
+            ),
             "token_type": "bearer",
             "refresh_token": "REFRESH_TOKEN",
             "refresh_expires": 86400,
-            "refresh_expires_at": to_fortnite_iso(datetime.datetime.now() + datetime.timedelta(hours=24)),
+            "refresh_expires_at": to_fortnite_iso(
+                datetime.datetime.now() + datetime.timedelta(hours=24)
+            ),
             "account_id": "ACCOUNT_ID",
             "client_id": "CLIENT_ID",
             "internal_client": True,
@@ -282,17 +326,24 @@ async def token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
 
 
 @app.route("/waitingroom/api/waitingroom")
-async def waiting_room(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def waiting_room(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.empty(status=204)
 
 
 @app.route("account/api/oauth/sessions/kill", methods=["DELETE", ])
-async def kill_token(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def kill_token(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.empty(status=204)
 
 
 @app.route("/account/api/public/account/<account_id>")
-async def account_lookup(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def account_lookup(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         {
             "id": account_id,
@@ -319,15 +370,24 @@ async def account_lookup(request: sanic.request.Request, account_id: str) -> san
 
 
 @app.route("/account/api/public/account/<account_id>/externalAuths")
-async def external_auths(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def external_auths(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
     )
 
 
-@app.route("/fortnite/api/game/v2/tryPlayOnPlatform/account/<account_id>", methods=["POST", ])
-async def platform_check(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+@app.route(
+    "/fortnite/api/game/v2/tryPlayOnPlatform/account/<account_id>",
+    methods=["POST", ]
+)
+async def platform_check(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.text(
         "true",
         status=200
@@ -335,7 +395,9 @@ async def platform_check(request: sanic.request.Request, account_id: str) -> san
 
 
 @app.route("lightswitch/api/service/bulk/status")
-async def server_status(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def server_status(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [
             {
@@ -363,8 +425,11 @@ async def server_status(request: sanic.request.Request) -> sanic.response.HTTPRe
         status=200
     )
 
+
 @app.route("/fortnite/api/game/v2/enabled_features")
-async def enabled_features(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def enabled_features(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -372,7 +437,10 @@ async def enabled_features(request: sanic.request.Request) -> sanic.response.HTT
 
 
 @app.route("fortnite/api/cloudstorage/user/<account_id>")
-async def cloudstorage(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def cloudstorage(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -380,7 +448,9 @@ async def cloudstorage(request: sanic.request.Request, account_id: str) -> sanic
 
 
 @app.route("/fortnite/api/versioncheck")
-async def version_check(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def version_check(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         {
             "type": "NO_UPDATE"
@@ -390,7 +460,9 @@ async def version_check(request: sanic.request.Request) -> sanic.response.HTTPRe
 
 
 @app.route("/fortnite/api/cloudstorage/system")
-async def cloudstorage_system(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def cloudstorage_system(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -398,7 +470,9 @@ async def cloudstorage_system(request: sanic.request.Request) -> sanic.response.
 
 
 @app.route("/fortnite/api/game/v2/world/info")
-async def world_info(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def world_info(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         {},
         status=200
@@ -406,15 +480,24 @@ async def world_info(request: sanic.request.Request) -> sanic.response.HTTPRespo
 
 
 @app.route("/fortnite/api/matchmaking/session/findPlayer/<account_id>")
-async def find_player(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def find_player(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
     )
 
 
-@app.route("/fortnite/api/stats/accountId/<account_id>/bulk/window/<window_id>")
-async def stats(request: sanic.request.Request, account_id: str, window_id: str) -> sanic.response.HTTPResponse:
+@app.route(
+    "/fortnite/api/stats/accountId/<account_id>/bulk/window/<window_id>"
+)
+async def stats(
+    request: sanic.request.Request,
+    account_id: str,
+    window_id: str
+) -> sanic.response.HTTPResponse:
     async with app.ctx.session.request(
         method="GET",
         url="https://olitracker.com/api/stats/6c2ce028998a4b35a5ebf0ba655d1236"
@@ -427,7 +510,11 @@ async def stats(request: sanic.request.Request, account_id: str, window_id: str)
     squads = data["stats"]["lifetime"]["all"]["both"]["squads"]
 
     squads = {
-        key: max(value, trios[key]) if key == "last_modified" else value + trios[key]
+        key: (
+            max(value, trios[key])
+            if key == "last_modified"
+            else value + trios[key]
+        )
         for key, value in squads.items()
     }
 
@@ -465,13 +552,23 @@ async def stats(request: sanic.request.Request, account_id: str, window_id: str)
     )
 
 
-@app.route("/fortnite/api/cloudstorage/user/<account_id>/<file_name>", methods=["PUT", ])
-async def cloudstorage_save(request: sanic.request.Request, account_id: str, file_name: str) -> sanic.response.HTTPResponse:
+@app.route(
+    "/fortnite/api/cloudstorage/user/<account_id>/<file_name>",
+    methods=["PUT", ]
+)
+async def cloudstorage_save(
+    request: sanic.request.Request,
+    account_id: str,
+    file_name: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.empty(status=204)
 
 
 @app.route("/friends/api/public/friends/<account_id>", methods=["PUT", ])
-async def get_friends(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def get_friends(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -479,7 +576,10 @@ async def get_friends(request: sanic.request.Request, account_id: str) -> sanic.
 
 
 @app.route("/friends/api/public/blocklist/<account_id>")
-async def get_block_list(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def get_block_list(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -487,7 +587,10 @@ async def get_block_list(request: sanic.request.Request, account_id: str) -> san
 
 
 @app.route("/friends/api/public/list/fortnite/<account_id>/recentPlayers")
-async def get_recent_players(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def get_recent_players(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [],
         status=200
@@ -495,7 +598,10 @@ async def get_recent_players(request: sanic.request.Request, account_id: str) ->
 
 
 @app.route("/account/api/epicdomains/ssodomains")
-async def sso_domains(request: sanic.request.Request, account_id: str) -> sanic.response.HTTPResponse:
+async def sso_domains(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         [
             "unrealengine.com",
@@ -508,7 +614,9 @@ async def sso_domains(request: sanic.request.Request, account_id: str) -> sanic.
 
 
 @app.route("/fortnite/api/calendar/v1/timeline")
-async def calendar(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def calendar(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     try:
         version = request.headers.get("User-Agent", "").split("-")[1]
         season = int(version.split(".")[0])
@@ -516,7 +624,10 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
         season = 1
 
     now = datetime.datetime.utcnow()
-    weekly_store_end = datetime.datetime.combine(now.date(), datetime.time()) + datetime.timedelta(days=7)
+    weekly_store_end = (
+        datetime.datetime.combine(now.date(), datetime.time())
+        + datetime.timedelta(days=7)
+    )
 
     return sanic.response.json({
         "channels": {
@@ -540,13 +651,17 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
                         "eventNamedWeights": {},
                         "activeEvents": [],
                         "seasonNumber": season,
-                        "seasonTemplateId": f"AthenaSeason:athenaseason{season}",
+                        "seasonTemplateId": (
+                            f"AthenaSeason:athenaseason{season}"
+                        ),
                         "matchXpBonusPoints": 0,
                         "eventPunchCardTemplateId": "",
                         "seasonBegin": "2099-12-31T00:00:00.000Z",
                         "seasonEnd": "2099-12-31T00:00:00.000Z",
                         "seasonDisplayedEnd": "2099-12-31T00:00:00.000Z",
-                        "weeklyStoreEnd": weekly_store_end.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                        "weeklyStoreEnd": weekly_store_end.strftime(
+                            "%Y-%m-%dT%H:%M:%S.000Z"
+                        ),
                         "stwEventStoreEnd": "2099-12-31T00:00:00.000Z",
                         "stwWeeklyStoreEnd": "2099-12-31T00:00:00.000Z",
                         "dailyStoreEnd": "2099-12-31T00:00:00.000Z"
@@ -560,11 +675,28 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
     }, status=200)
 
 
-@app.route("/fortnite/api/game/v2/matchmakingservice/ticket/player/<account_id>", name="ticket")
-@app.route("/fortnite/api/matchmaking/session/<session_id>", name="session")
-@app.route("/fortnite/api/matchmaking/session/<session_id>/join", methods=["POST", ], name="session_join")
-@app.route("/fortnite/api/game/v2/matchmaking/account/<account_id>/session/<session_id>", name="session_key")
-async def gameserver_forward(request: sanic.request.Request, **kwargs: str) -> sanic.response.HTTPResponse:
+@app.route(
+    "/fortnite/api/game/v2/matchmakingservice/ticket/player/<account_id>",
+    name="ticket"
+)
+@app.route(
+    "/fortnite/api/matchmaking/session/<session_id>",
+    name="session"
+)
+@app.route(
+    "/fortnite/api/matchmaking/session/<session_id>/join",
+    methods=["POST", ],
+    name="session_join"
+)
+@app.route(
+    "/fortnite/api/game/v2/matchmaking/account/<account_id>"
+    "/session/<session_id>",
+    name="session_key"
+)
+async def gameserver_forward(
+    request: sanic.request.Request,
+    **kwargs: str
+) -> sanic.response.HTTPResponse:
     async with app.ctx.session.request(
         method=request.method,
         url=f"http://{config['game_server']}{request.path}",
@@ -579,7 +711,9 @@ async def gameserver_forward(request: sanic.request.Request, **kwargs: str) -> s
 
 
 @app.route("/fortnite/api/storefront/v2/catalog")
-async def catalog(request: sanic.request.Request) -> sanic.response.HTTPResponse:
+async def catalog(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
     featured = {
         "AthenaCharacter:CID_029_Athena_Commando_F_Halloween": 1500,
         "AthenaCharacter:CID_030_Athena_Commando_M_Halloween": 1500
@@ -600,15 +734,27 @@ async def catalog(request: sanic.request.Request) -> sanic.response.HTTPResponse
                 {
                     "name": "BRWeeklyStorefront",
                     "catalogEntries": [
-                        catalog_entry(template_id, price, len(featured) - index)
-                        for index, (template_id, price) in enumerate(featured.items())
+                        catalog_entry(
+                            template_id,
+                            price,
+                            len(featured) - index
+                        )
+                        for index, (template_id, price) in enumerate(
+                            featured.items()
+                        )
                     ]
                 },
                 {
                     "name": "BRDailyStorefront",
                     "catalogEntries": [
-                        catalog_entry(template_id, price, len(daily) - index)
-                        for index, (template_id, price) in enumerate(daily.items())
+                        catalog_entry(
+                            template_id,
+                            price,
+                            len(daily) - index
+                        )
+                        for index, (template_id, price) in enumerate(
+                            daily.items()
+                        )
                     ]
                 }
             ]
@@ -617,16 +763,106 @@ async def catalog(request: sanic.request.Request) -> sanic.response.HTTPResponse
     )
 
 
-@app.route("fortnite/api/game/v2/profile/<account_id>/dedicated_server/<command>", methods=["POST", ])
-async def server_commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
+@app.route("/fortnite/api/game/v2/leaderboards/cohort/<account_id>")
+async def leaderboard_cohort(
+    request: sanic.request.Request,
+    account_id: str
+) -> sanic.response.HTTPResponse:
+    playlist = request.args.get("playlist", "pc_m0_p2")
+    entries = await fetch_leaderboards("wins", playlist)
+
+    return sanic.response.json(
+        {
+            "accountId": account_id,
+            "cohortAccounts": [entry["user_id"] for entry in entries],
+            "expiresAt": "2099-12-31T00:00:00.000Z",
+            "playlist": playlist
+        },
+        status=200
+    )
+
+
+@app.route(
+    "/fortnite/api/leaderboards/type/<type_id>/stat/<stat_name>"
+    "/window/<window_id>",
+    methods=["POST", ]
+)
+async def leaderboard(
+    request: sanic.request.Request,
+    type_id: str,
+    stat_name: str,
+    window_id: str
+) -> sanic.response.HTTPResponse:
+    entries = await fetch_leaderboards(
+        "kills" if "_kills_" in stat_name else "wins",
+        stat_name[stat_name.find("pc_"):]
+    )
+
+    if isinstance(request.json, list):
+        entries = [
+            entry for entry in entries
+            if entry["user_id"] in request.json
+        ]
+
+    return sanic.response.json(
+        {
+            "statName": stat_name,
+            "statWindow": window_id,
+            "entries": [
+                {
+                    "accountId": entry["user_id"],
+                    "value": entry["value"],
+                    "rank": entry["placement"]
+                } for entry in entries
+            ]
+        },
+        status=200
+    )
+
+
+@app.route("/account/api/public/account")
+async def account_bulk_lookup(
+    request: sanic.request.Request
+) -> sanic.response.HTTPResponse:
+    return sanic.response.json(
+        [
+            {
+                "id": account_id,
+                "displayName": cached_display_names.get(
+                    account_id,
+                    config["displayName"]
+                ),
+                "externalAuths": {}
+            } for account_id in request.args.getlist("accountId", [])
+        ],
+        status=200
+    )
+
+
+@app.route(
+    "fortnite/api/game/v2/profile/<account_id>/dedicated_server/<command>",
+    methods=["POST", ]
+)
+async def server_commands(
+    request: sanic.request.Request,
+    account_id: str,
+    command: str
+) -> sanic.response.HTTPResponse:
     return sanic.response.json(
         profile_response(account_id, request.args.get("profileId", "athena")),
         status=200
     )
 
 
-@app.route("fortnite/api/game/v2/profile/<account_id>/client/<command>", methods=["POST", ])
-async def commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
+@app.route(
+    "fortnite/api/game/v2/profile/<account_id>/client/<command>",
+    methods=["POST", ]
+)
+async def commands(
+    request: sanic.request.Request,
+    account_id: str,
+    command: str
+) -> sanic.response.HTTPResponse:
     print(request.args)
 
     try:
@@ -640,7 +876,8 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         name = f"favorite_{request.json['slotName'].lower()}"
 
         if name == "favorite_dance":
-            locker["favorites"][name][request.json.get("indexWithinSlot", 0)] = request.json["itemToSlot"]
+            index = request.json.get("indexWithinSlot", 0)
+            locker["favorites"][name][index] = request.json["itemToSlot"]
         else:
             locker["favorites"][name] = request.json["itemToSlot"]
 
