@@ -120,7 +120,7 @@ def get_locker(account_id: str) -> dict:
     return lockers[account_id]
 
 
-def profile_response(account_id: str, profile_id: str) -> dict:
+def profile_response(account_id: str, profile_id: str, season: int = 1) -> dict:
     revision = 1
     items = {}
     attributes = {
@@ -140,6 +140,42 @@ def profile_response(account_id: str, profile_id: str) -> dict:
         locker = get_locker(account_id)
         revision = locker["revision"]
         attributes.update(locker["favorites"])
+        attributes.update({
+            "season_num": season,
+            "level": 100,
+            "xp": 0,
+            "accountLevel": 100,
+            "book_level": 100,
+            "book_xp": 0,
+            "book_purchased": True,
+            "quest_manager": {
+                "dailyLoginInterval": to_fortnite_iso(datetime.datetime.utcnow()),
+                "dailyQuestRerolls": 1
+            }
+        })
+        today = datetime.datetime.combine(datetime.datetime.utcnow().date(), datetime.time())
+        quests = {
+            template_id: {
+                "templateId": template_id,
+                "attributes": {
+                    "creation_time": today.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                    "level": -1,
+                    "item_seen": True,
+                    "sent_new_notification": True,
+                    "xp_reward_scalar": 1,
+                    "quest_state": "Active",
+                    "last_state_change_time": today.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                    "max_level_bonus": 0,
+                    "xp": 0,
+                    "favorite": False
+                },
+                "quantity": 1
+            } for template_id in (
+                "Quest:AthenaDaily_Outlive_Solo",
+                "Quest:AthenaDaily_PlayMatches",
+                "Quest:AthenaDaily_Solo_Top25"
+            )
+        }
         items = {
             template_id: {
                 "templateId": template_id,
@@ -154,6 +190,7 @@ def profile_response(account_id: str, profile_id: str) -> dict:
                 "quantity": 1
             } for template_id in app.ctx.cosmetics
         }
+        items.update(quests)
 
     return {
         "profileRevision": revision,
@@ -478,6 +515,9 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
     except (IndexError, ValueError):
         season = 1
 
+    now = datetime.datetime.utcnow()
+    weekly_store_end = datetime.datetime.combine(now.date(), datetime.time()) + datetime.timedelta(days=7)
+
     return sanic.response.json({
         "channels": {
             "standalone-store": {},
@@ -506,7 +546,7 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
                         "seasonBegin": "2099-12-31T00:00:00.000Z",
                         "seasonEnd": "2099-12-31T00:00:00.000Z",
                         "seasonDisplayedEnd": "2099-12-31T00:00:00.000Z",
-                        "weeklyStoreEnd": "2099-12-31T00:00:00.000Z",
+                        "weeklyStoreEnd": weekly_store_end.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                         "stwEventStoreEnd": "2099-12-31T00:00:00.000Z",
                         "stwWeeklyStoreEnd": "2099-12-31T00:00:00.000Z",
                         "dailyStoreEnd": "2099-12-31T00:00:00.000Z"
@@ -516,7 +556,7 @@ async def calendar(request: sanic.request.Request) -> sanic.response.HTTPRespons
             }
         },
         "cacheIntervalMins": 99999,
-        "currentTime": to_fortnite_iso(datetime.datetime.utcnow())
+        "currentTime": to_fortnite_iso(now)
     }, status=200)
 
 
@@ -589,6 +629,12 @@ async def server_commands(request: sanic.request.Request, account_id: str, comma
 async def commands(request: sanic.request.Request, account_id: str, command: str) -> sanic.response.HTTPResponse:
     print(request.args)
 
+    try:
+        version = request.headers.get("User-Agent", "").split("-")[1]
+        season = int(version.split(".")[0])
+    except (IndexError, ValueError):
+        season = 1
+
     if command == "EquipBattleRoyaleCustomization":
         locker = get_locker(account_id)
         name = f"favorite_{request.json['slotName'].lower()}"
@@ -628,7 +674,7 @@ async def commands(request: sanic.request.Request, account_id: str, command: str
         "SetMtxPlatform"
     }:
         return sanic.response.json(
-            profile_response(account_id, request.args['profileId'][0]),
+            profile_response(account_id, request.args['profileId'][0], season),
             status=200
         )
     else:
