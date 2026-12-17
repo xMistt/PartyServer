@@ -239,10 +239,10 @@ cached_display_names = {}
 app = sanic.Sanic(name="PartyServer")
 
 
-async def fetch_leaderboards(stat_type: str, playlist: str) -> list:
+async def fetch_leaderboards(playlist: str) -> list:
     async with app.ctx.session.request(
         method="GET",
-        url=f"https://olitracker.com/api/leaderboards/{stat_type}",
+        url="https://olitracker.com/api/leaderboards/wins",
         params={
             "size": {
                 "pc_m0_p10": "duos",
@@ -769,7 +769,7 @@ async def leaderboard_cohort(
     account_id: str
 ) -> sanic.response.HTTPResponse:
     playlist = request.args.get("playlist", "pc_m0_p2")
-    entries = await fetch_leaderboards("wins", playlist)
+    entries = await fetch_leaderboards(playlist)
 
     return sanic.response.json(
         {
@@ -793,10 +793,10 @@ async def leaderboard(
     stat_name: str,
     window_id: str
 ) -> sanic.response.HTTPResponse:
-    entries = await fetch_leaderboards(
-        "kills" if "_kills_" in stat_name else "wins",
-        stat_name[stat_name.find("pc_"):]
-    )
+    entries = []
+
+    if stat_name.startswith("br_placetop1_"):
+        entries = await fetch_leaderboards(stat_name[len("br_placetop1_"):])
 
     if isinstance(request.json, list):
         entries = [
