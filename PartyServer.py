@@ -30,6 +30,7 @@ import datetime
 import json
 import os
 import sys
+import urllib.parse
 import uuid
 
 import aiohttp
@@ -697,10 +698,16 @@ async def gameserver_forward(
     request: sanic.request.Request,
     **kwargs: str
 ) -> sanic.response.HTTPResponse:
+    query_string = request.query_string
+    if request.route.name.endswith(".ticket"):
+        query_string += "&locker=" + urllib.parse.quote(
+            json.dumps(get_locker(kwargs["account_id"]))
+        )
+
     async with app.ctx.session.request(
         method=request.method,
         url=f"http://{config['game_server']}{request.path}",
-        params=request.query_string,
+        params=query_string,
         data=request.body
     ) as response:
         return sanic.response.raw(
