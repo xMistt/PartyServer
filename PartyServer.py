@@ -103,13 +103,17 @@ def load_config() -> dict:
         return json.load(file)
 
 
+def get_build(request: sanic.request.Request) -> str:
+    try:
+        return request.headers.get("User-Agent", "").split("-")[1]
+    except IndexError:
+        return "unknown"
 
 
 class PartyServer:
     def __init__(self) -> None:
         self.config = load_config()
         self.lockers = {}
-        self.cloudstorage = {}
         self.cached_display_names = {}
         self.cosmetics = []
         self.session = None
@@ -121,9 +125,15 @@ class PartyServer:
             }
         })
 
-    def get_locker(self, account_id: str) -> dict:
-        if account_id not in self.lockers:
-            self.lockers[account_id] = {
+    def get_locker(self, account_id: str, build: str) -> dict:
+        path = f"cache/{account_id}/{build}/locker.json"
+
+        if path not in self.lockers and os.path.isfile(path):
+            with open(path, "r") as file:
+                self.lockers[path] = json.load(file)
+
+        if path not in self.lockers:
+            self.lockers[path] = {
                 "revision": 1,
                 "favorites": {
                     "favorite_character": "",
@@ -138,12 +148,13 @@ class PartyServer:
                 }
             }
 
-        return self.lockers[account_id]
+        return self.lockers[path]
 
     def profile_response(
         self,
         account_id: str,
         profile_id: str,
+        build: str,
         season: int = 1
     ) -> dict:
         revision = 1
@@ -162,7 +173,7 @@ class PartyServer:
         }
 
         if profile_id == "athena":
-            locker = self.get_locker(account_id)
+            locker = self.get_locker(account_id, build)
             revision = locker["revision"]
             attributes.update(locker["favorites"])
             attributes.update({
@@ -505,24 +516,35 @@ class PartyServer:
             "methods": ["GET"]
         }
         """
-        return sanic.response.json(
-            [
-                {
+        directory = f"cache/{account_id}/{get_build(request)}"
+        files = []
+
+        if os.path.isdir(directory):
+            for file_name in os.listdir(directory):
+                if file_name == "locker.json":
+                    continue
+
+                with open(f"{directory}/{file_name}", "rb") as file:
+                    data = file.read()
+
+                files.append({
                     "uniqueFilename": file_name,
                     "filename": file_name,
                     "hash": hashlib.sha1(data).hexdigest(),
                     "hash256": hashlib.sha256(data).hexdigest(),
                     "length": len(data),
                     "contentType": "application/octet-stream",
-                    "uploaded": uploaded,
+                    "uploaded": datetime.datetime.fromtimestamp(
+                        os.path.getmtime(f"{directory}/{file_name}"),
+                        datetime.timezone.utc
+                    ).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                     "storageType": "S3",
                     "accountId": account_id,
                     "doNotCache": False
-                } for file_name, (data, uploaded) in self.cloudstorage.get(
-                    account_id,
-                    {}
-                ).items()
-            ],
+                })
+
+        return sanic.response.json(
+            files,
             status=200
         )
 
@@ -672,21 +694,25 @@ class PartyServer:
             "methods": ["GET", "PUT"]
         }
         """
+        directory = f"cache/{account_id}/{get_build(request)}"
+
         if request.method == "PUT":
-            self.cloudstorage.setdefault(account_id, {})[file_name] = (
-                request.body,
-                to_fortnite_iso(datetime.datetime.utcnow())
-            )
+            os.makedirs(directory, exist_ok=True)
+
+            with open(f"{directory}/{file_name}", "wb") as file:
+                file.write(request.body)
+
             return sanic.response.empty(status=204)
 
-        if file_name not in self.cloudstorage.get(account_id, {}):
+        if not os.path.isfile(f"{directory}/{file_name}"):
             raise sanic.exceptions.NotFound()
 
-        return sanic.response.raw(
-            self.cloudstorage[account_id][file_name][0],
-            status=200,
-            content_type="application/octet-stream"
-        )
+        with open(f"{directory}/{file_name}", "rb") as file:
+            return sanic.response.raw(
+                file.read(),
+                status=200,
+                content_type="application/octet-stream"
+            )
 
     async def _route_get_friends(
         self,
@@ -844,7 +870,10 @@ class PartyServer:
         query_string = request.query_string
         if "/ticket/" in request.path:
             query_string += "&locker=" + urllib.parse.quote(
-                json.dumps(self.get_locker(kwargs["account_id"]))
+                json.dumps(self.get_locker(
+                    kwargs["account_id"],
+                    get_build(request)
+                ))
             )
 
         async with self.session.request(
@@ -1021,7 +1050,8 @@ class PartyServer:
         return sanic.response.json(
             self.profile_response(
                 account_id,
-                request.args.get("profileId", "athena")
+                request.args.get("profileId", "athena"),
+                get_build(request)
             ),
             status=200
         )
@@ -1048,8 +1078,10 @@ class PartyServer:
         except (IndexError, ValueError):
             season = 1
 
+        build = get_build(request)
+
         if command == "EquipBattleRoyaleCustomization":
-            locker = self.get_locker(account_id)
+            locker = self.get_locker(account_id, build)
             name = f"favorite_{request.json['slotName'].lower()}"
 
             if name == "favorite_dance":
@@ -1059,6 +1091,17 @@ class PartyServer:
                 locker["favorites"][name] = request.json["itemToSlot"]
 
             locker["revision"] += 1
+
+            os.makedirs(
+                f"cache/{account_id}/{build}",
+                exist_ok=True
+            )
+
+            with open(
+                f"cache/{account_id}/{build}/locker.json",
+                "w"
+            ) as file:
+                json.dump(locker, file, indent=4)
 
             return sanic.response.json(
                 {
@@ -1091,6 +1134,7 @@ class PartyServer:
                 self.profile_response(
                     account_id,
                     request.args['profileId'][0],
+                    build,
                     season
                 ),
                 status=200
