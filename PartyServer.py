@@ -550,11 +550,15 @@ class PartyServer:
 
     async def _route_version_check(
         self,
-        request: sanic.request.Request
+        request: sanic.request.Request,
+        platform: str = None
     ) -> sanic.response.HTTPResponse:
         """
         {
-            "endpoints": ["/fortnite/api/versioncheck"],
+            "endpoints": [
+                "/fortnite/api/versioncheck",
+                "/fortnite/api/v2/versioncheck/<platform>"
+            ],
             "methods": ["GET"]
         }
         """
