@@ -116,6 +116,7 @@ class PartyServer:
         self.lockers = {}
         self.cached_display_names = {}
         self.cosmetics = []
+        self.cosmetic_variants = {}
         self.session = None
 
         self.sanic_app = sanic.Sanic(name="PartyServer", log_config={
@@ -229,13 +230,36 @@ class PartyServer:
                         "level": 1,
                         "item_seen": True,
                         "xp": 0,
-                        "variants": [],
+                        "variants": [
+                            {
+                                **variant,
+                                "active": locker.get("variants", {})
+                                .get(template_id, {})
+                                .get(variant["channel"], variant["active"])
+                            }
+                            for variant in self.cosmetic_variants.get(
+                                template_id, []
+                            )
+                        ],
                         "favorite": False
                     },
                     "quantity": 1
                 } for template_id in self.cosmetics
             }
             items.update(quests)
+        elif profile_id == "common_core":
+            items = {
+                template_id: {
+                    "templateId": template_id,
+                    "attributes": {
+                        "item_seen": True
+                    },
+                    "quantity": 1
+                }
+                for template_id in (
+                        self.banners + self.banner_colors
+                )
+            }
 
         return {
             "profileRevision": revision,
@@ -807,7 +831,7 @@ class PartyServer:
         now = datetime.datetime.utcnow()
         weekly_store_end = (
             datetime.datetime.combine(now.date(), datetime.time())
-            + datetime.timedelta(days=7)
+            + datetime.timedelta(days=6)
         )
 
         return sanic.response.json({
@@ -1060,6 +1084,21 @@ class PartyServer:
             status=200
         )
 
+    async def _route_keychain(
+        self,
+        request: sanic.request.Request,
+    ) -> sanic.response.HTTPResponse:
+        """
+        {
+            "endpoints": ["/fortnite/api/storefront/v2/keychain"],
+            "methods": ["GET"]
+        }
+        """
+        return sanic.response.json(
+            ["74AF07F9A2908BB2C32C9B07BC998560:V0Oqo/JGdPq3K1fX3JQRzwjCQMK7bV4QoyqQQFsIf0k=:Glider_ID_158_Hairy"],
+            status=200
+        )
+
     async def _route_commands(
         self,
         request: sanic.request.Request,
@@ -1094,6 +1133,100 @@ class PartyServer:
             else:
                 locker["favorites"][name] = request.json["itemToSlot"]
 
+            item_id = request.json.get("itemToSlot", "")
+            variant_updates = request.json.get("variantUpdates") or []
+
+            item_id = next(
+                (
+                    key for key in self.cosmetic_variants
+                    if key.lower() == item_id.lower()
+                ),
+                item_id
+            )
+
+            variants_changed = False
+
+            if item_id and variant_updates:
+                saved_variants = locker.setdefault(
+                    "variants", {}
+                ).setdefault(item_id, {})
+
+                for update in variant_updates:
+                    channel = update.get("channel", "")
+                    active = update.get("active", "")
+
+                    for variant in self.cosmetic_variants.get(item_id, []):
+                        if variant["channel"].lower() != channel.lower():
+                            continue
+
+                        for tag in variant["owned"]:
+                            if tag.lower() == active.lower():
+                                saved_variants[variant["channel"]] = tag
+                                variants_changed = True
+                                break
+
+            locker["revision"] += 1
+
+            os.makedirs(
+                f"cache/{account_id}/{build}",
+                exist_ok=True
+            )
+
+            with open(
+                f"cache/{account_id}/{build}/locker.json",
+                "w"
+            ) as file:
+                json.dump(locker, file, indent=4)
+
+            changes = [
+                {
+                    "changeType": "statModified",
+                    "name": name,
+                    "value": locker["favorites"][name]
+                }
+            ]
+
+            if variants_changed:
+                changes.append({
+                    "changeType": "itemAttrChanged",
+                    "itemId": item_id,
+                    "attributeName": "variants",
+                    "attributeValue": [
+                        {
+                            **variant,
+                            "active": locker.get("variants", {})
+                            .get(item_id, {})
+                            .get(variant["channel"], variant["active"])
+                        }
+                        for variant in self.cosmetic_variants.get(
+                            item_id, []
+                        )
+                    ]
+                })
+
+            return sanic.response.json(
+                {
+                    "profileRevision": locker["revision"],
+                    "profileId": "athena",
+                    "profileChangesBaseRevision": locker["revision"] - 1,
+                    "profileChanges": changes,
+                    "profileCommandRevision": locker["revision"],
+                    "serverTime": to_fortnite_iso(datetime.datetime.now()),
+                    "responseVersion": 1
+                },
+                status=200
+            )
+        if command == "SetBattleRoyaleBanner":
+            locker = self.get_locker(account_id, build)
+
+            locker["favorites"]["banner_icon"] = request.json[
+                "bannerIconId"
+            ]
+
+            locker["favorites"]["banner_color"] = request.json[
+                "bannerColorId"
+            ]
+
             locker["revision"] += 1
 
             os.makedirs(
@@ -1118,21 +1251,24 @@ class PartyServer:
                             "name": name,
                             "value": locker["favorites"][name]
                         }
+                        for name in ("banner_icon", "banner_color")
                     ],
                     "profileCommandRevision": locker["revision"],
-                    "serverTime": to_fortnite_iso(datetime.datetime.now()),
+                    "serverTime": to_fortnite_iso(
+                        datetime.datetime.now()
+                    ),
                     "responseVersion": 1
                 },
                 status=200
             )
-
         if command in {
             "QueryProfile",
             "ClientQuestLogin",
             "RefreshExpeditions",
             "IncrementNamedCounterStat",
             "GetMcpTimeForLogin",
-            "SetMtxPlatform"
+            "SetMtxPlatform",
+            "ClaimMfaEnabled"
         }:
             return sanic.response.json(
                 self.profile_response(
@@ -1177,10 +1313,59 @@ class PartyServer:
         ) as response:
             data = await response.json()
 
-        self.cosmetics = [
-            f"{cosmetic['type']['backendValue']}:{cosmetic['id']}"
-            for cosmetic in data["data"]["br"]
+        for cosmetic in data["data"]["br"]:
+            template_id = (
+                f"{cosmetic['type']['backendValue']}:{cosmetic['id']}"
+            )
+
+            self.cosmetics.append(template_id)
+
+            variants = []
+
+            for variant in cosmetic.get("variants") or []:
+                owned = [
+                    option["tag"]
+                    for option in variant.get("options") or []
+                    if option.get("tag")
+                ]
+
+                if not owned:
+                    continue
+
+                variants.append({
+                    "channel": variant["channel"],
+                    "active": owned[0],
+                    "owned": owned
+                })
+
+            self.cosmetic_variants[template_id] = variants
+
+        print(f"Loaded {len(self.cosmetics)} cosmetics.")
+
+        print(
+            f"Loaded {
+            sum(
+                len(v['owned']) for variants in self.cosmetic_variants.values() 
+                for v in variants
+            )} variants."
+        )
+
+        with open("banners.json", "r", encoding="utf-8") as f:
+            banners = json.load(f)
+
+        self.banners = [
+            f"HomebaseBannerIcon:{banner}"
+            for banner in banners["banners"]
         ]
+
+        self.banner_colors = [
+            f"HomebaseBannerColor:{color}"
+            for color in banners["colors"]
+        ]
+
+        print(f"Loaded {len(self.cosmetics)} cosmetics.")
+        print(f"Loaded {len(self.banners)} banners.")
+        print(f"Loaded {len(self.banner_colors)} banner colours.")
 
         await self.register_routes()
 

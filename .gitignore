@@ -224,4 +224,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# PartyServer
 config.json
+/cache
