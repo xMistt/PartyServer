@@ -34,7 +34,7 @@ import os
 import sys
 import urllib.parse
 import uuid
-
+import re
 import aiohttp
 import sanic
 
@@ -104,15 +104,27 @@ def load_config() -> dict:
 
 
 def get_build(request: sanic.request.Request) -> str:
-    try:
-        return request.headers.get("User-Agent", "").split("-")[1]
-    except IndexError:
-        return "unknown"
+    user_agent = request.headers.get("User-Agent", "")
+
+    version = re.search(r"Release-(\d+(?:\.\d+)+)", user_agent)
+    if version:
+        return version.group(1)
+
+    changelist = re.search(r"CL-(\d+)", user_agent)
+    if changelist:
+        return f"CL-{changelist.group(1)}"
+
+    return "unknown"
 
 
 class PartyServer:
     def __init__(self) -> None:
         self.config = load_config()
+        self.username = self.config["displayName"]
+        self.account_id = uuid.uuid5(
+            uuid.NAMESPACE_OID,
+            self.username.lower()
+        ).hex
         self.lockers = {}
         self.cached_display_names = {}
         self.cosmetics = []
@@ -127,7 +139,7 @@ class PartyServer:
         })
 
     def get_locker(self, account_id: str, build: str) -> dict:
-        path = f"cache/{account_id}/{build}/locker.json"
+        path = f"cache/{self.account_id}/{build}/locker.json"
 
         if path not in self.lockers and os.path.isfile(path):
             with open(path, "r") as file:
@@ -185,6 +197,8 @@ class PartyServer:
                 "book_level": 100,
                 "book_xp": 0,
                 "book_purchased": True,
+                "season_match_boost": 120,
+                "season_friend_match_boost": 40,
                 "quest_manager": {
                     "dailyLoginInterval": to_fortnite_iso(
                         datetime.datetime.utcnow()
@@ -260,6 +274,16 @@ class PartyServer:
                         self.banners + self.banner_colors
                 )
             }
+
+            items["Currency:MtxPurchased"] = {
+                "templateId": "Currency:MtxPurchased",
+                "attributes": {
+                    "platform": "EpicPC"
+                },
+                "quantity": 2800
+            }
+
+            attributes["current_mtx_platform"] = "EpicPC"
 
         return {
             "profileRevision": revision,
@@ -340,16 +364,11 @@ class PartyServer:
             "methods": ["GET", "POST"]
         }
         """
-        account_id = request.headers.get("Authorization", "").split(" ")[-1]
 
-        if request.form.get("username"):
-            account_id = uuid.uuid5(
-                uuid.NAMESPACE_OID,
-                request.form.get("username").lower()
-            ).hex
-            self.cached_display_names[account_id] = request.form.get("username")
-        elif request.form.get("refresh_token"):
-            account_id = request.form.get("refresh_token")
+        username = self.username
+        account_id = self.account_id
+
+        self.cached_display_names[account_id] = username
 
         return sanic.response.json(
             {
@@ -540,7 +559,7 @@ class PartyServer:
             "methods": ["GET"]
         }
         """
-        directory = f"cache/{account_id}/{get_build(request)}"
+        directory = f"cache/{self.account_id}/{get_build(request)}"
         files = []
 
         if os.path.isdir(directory):
@@ -722,7 +741,7 @@ class PartyServer:
             "methods": ["GET", "PUT"]
         }
         """
-        directory = f"cache/{account_id}/{get_build(request)}"
+        directory = f"cache/{self.account_id}/{get_build(request)}"
 
         if request.method == "PUT":
             os.makedirs(directory, exist_ok=True)
@@ -831,8 +850,9 @@ class PartyServer:
         now = datetime.datetime.utcnow()
         weekly_store_end = (
             datetime.datetime.combine(now.date(), datetime.time())
-            + datetime.timedelta(days=6)
+            + datetime.timedelta(days=7)
         )
+        season_end = to_fortnite_iso(now + datetime.timedelta(days=82))
 
         return sanic.response.json({
             "channels": {
@@ -861,9 +881,9 @@ class PartyServer:
                             ),
                             "matchXpBonusPoints": 0,
                             "eventPunchCardTemplateId": "",
-                            "seasonBegin": "2099-12-31T00:00:00.000Z",
-                            "seasonEnd": "2099-12-31T00:00:00.000Z",
-                            "seasonDisplayedEnd": "2099-12-31T00:00:00.000Z",
+                            "activeSince": "2019-12-31T23:59:59.999Z",
+                            "seasonEnd": season_end,
+                            "seasonDisplayedEnd": season_end,
                             "weeklyStoreEnd": weekly_store_end.strftime(
                                 "%Y-%m-%dT%H:%M:%S.000Z"
                             ),
@@ -1114,6 +1134,7 @@ class PartyServer:
         }
         """
         print(request.args)
+        print(request.json)
 
         try:
             version = request.headers.get("User-Agent", "").split("-")[1]
@@ -1168,12 +1189,12 @@ class PartyServer:
             locker["revision"] += 1
 
             os.makedirs(
-                f"cache/{account_id}/{build}",
+                f"cache/{self.account_id}/{build}",
                 exist_ok=True
             )
 
             with open(
-                f"cache/{account_id}/{build}/locker.json",
+                f"cache/{self.account_id}/{build}/locker.json",
                 "w"
             ) as file:
                 json.dump(locker, file, indent=4)
@@ -1220,22 +1241,22 @@ class PartyServer:
             locker = self.get_locker(account_id, build)
 
             locker["favorites"]["banner_icon"] = request.json[
-                "bannerIconId"
+                "homebaseBannerIconId"
             ]
 
             locker["favorites"]["banner_color"] = request.json[
-                "bannerColorId"
+                "homebaseBannerColorId"
             ]
 
             locker["revision"] += 1
 
             os.makedirs(
-                f"cache/{account_id}/{build}",
+                f"cache/{self.account_id}/{build}",
                 exist_ok=True
             )
 
             with open(
-                f"cache/{account_id}/{build}/locker.json",
+                f"cache/{self.account_id}/{build}/locker.json",
                 "w"
             ) as file:
                 json.dump(locker, file, indent=4)
