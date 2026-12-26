@@ -13,6 +13,6 @@ A Fortnite HTTP server emulator written in Python. Tested & confirmed to work fr
 
 # Screenshots
 ![Ingame](screenshots/ingame.png)
-![Lobby](screenshots/season-5-lobby.png)
-![Locker](screenshots/locker.png)
-![Stats](screenshots/stats.png)
+![Lobby](screenshots/s5.png)
+![Locker](screenshots/s3-locker.png)
+![Stats](screenshots/s0-stats.png)
