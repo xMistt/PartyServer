@@ -12,7 +12,9 @@ A Fortnite HTTP server emulator written in Python. Tested & confirmed to work fr
    ```
 
 # Screenshots
-![Ingame](screenshots/ingame.png)
-![Lobby](screenshots/s5-lobby.png)
-![Locker](screenshots/s3-locker.png)
-![Stats](screenshots/s0-stats.png)
+<p align="center">
+  <img src="screenshots/ingame.png" width="49%" alt="In-game">
+  <img src="screenshots/s5-lobby.png" width="49%" alt="Lobby">
+  <img src="screenshots/s3-locker.png" width="49%" alt="Locker">
+  <img src="screenshots/s0-stats.png" width="49%" alt="Stats">
+</p>
