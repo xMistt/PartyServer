@@ -130,6 +130,11 @@ class PartyServer:
         self.cosmetics = []
         self.cosmetic_variants = {}
         self.session = None
+        self.hotfix = (
+            '[EpicContentService]\n'
+            'GameDev="http://127.0.0.1:8080/content/api/pages/fortnite-game"\n'
+            'Prod="http://127.0.0.1:8080/content/api/pages/fortnite-game"\n'
+        ).encode()
 
         self.sanic_app = sanic.Sanic(name="PartyServer", log_config={
             "version": 1,
@@ -623,7 +628,19 @@ class PartyServer:
         }
         """
         return sanic.response.json(
-            [],
+            [
+                {
+                    "uniqueFilename": "DefaultGame.ini",
+                    "filename": "DefaultGame.ini",
+                    "hash": hashlib.sha1(self.hotfix).hexdigest(),
+                    "hash256": hashlib.sha256(self.hotfix).hexdigest(),
+                    "length": len(self.hotfix),
+                    "contentType": "application/octet-stream",
+                    "uploaded": to_fortnite_iso(datetime.datetime.now()),
+                    "storageType": "S3",
+                    "doNotCache": False
+                }
+            ],
             status=200
         )
 
@@ -1117,6 +1134,83 @@ class PartyServer:
         return sanic.response.json(
             ["74AF07F9A2908BB2C32C9B07BC998560:V0Oqo/JGdPq3K1fX3JQRzwjCQMK7bV4QoyqQQFsIf0k=:Glider_ID_158_Hairy"],
             status=200
+        )
+
+    async def _route_news(
+        self,
+        request: sanic.request.Request
+    ) -> sanic.response.HTTPResponse:
+        """
+        {
+            "endpoints": ["/content/api/pages/fortnite-game"],
+            "methods": ["GET"]
+        }
+        """
+        news = {
+            "message": {
+                "title": "Run and Gun, Minigun Update!",
+                "body": (
+                    "Thanks for playing during early access. Here’s something "
+                    "to show you our appreciation!\n\n"
+                    "Battle Royale: 20 Battle Stars\n"
+                    "Save the World: 1600 Seasonal Gold\n\n"
+                    "Battle Royale:\n\n"
+                    "Can you handle the power?! The Minigun is in game and "
+                    "ready to rock! Mow down enemies and structures like "
+                    "never before.\n\n"
+                    "SAVE THE WORLD:\n\n"
+                    "Cozy Campfire - Group AOE Based trap to heal you and "
+                    "your allies... Defenders too!\n\n"
+                    "Context Sensitive Menus - Making it easier to take "
+                    "action on your menus.\n\n"
+                    "Expedition Improvements - No more running out of people."
+                )
+            }
+        }
+
+        return sanic.response.json(
+            {
+                "loginmessage": {
+                    "loginmessage": news
+                },
+                "survivalmessage": {
+                    "overrideablemessage": news
+                },
+                "battleRoyaleNews": {
+                    "news": {
+                        "message": {
+                            "title": "Fortnite Battle Royale",
+                            "body": (
+                                "On September 26, Fortnite Battle Royale will "
+                                "be available free for everyone. We'll also "
+                                "be adding support for squads that day! For "
+                                "more information go to fortnite.com/news"
+                                "\n\n"
+                                "Reminder, in solo play, teaming is unfair to "
+                                "other players and considered a bannable "
+                                "offense."
+                            )
+                        }
+                    }
+                }
+            },
+            status=200
+        )
+
+    async def _route_hotfix(
+        self,
+        request: sanic.request.Request
+    ) -> sanic.response.HTTPResponse:
+        """
+        {
+            "endpoints": ["/fortnite/api/cloudstorage/system/DefaultGame.ini"],
+            "methods": ["GET"]
+        }
+        """
+        return sanic.response.raw(
+            self.hotfix,
+            status=200,
+            content_type="application/octet-stream"
         )
 
     async def _route_commands(
